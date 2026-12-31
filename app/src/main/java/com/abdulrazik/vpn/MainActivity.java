@@ -23,6 +23,7 @@ import java.io.FileReader;
 import java.net.URLDecoder;
 import java.util.ArrayList;
 
+
 public class MainActivity extends Activity {
 
     private static final int VPN_REQUEST_CODE = 100;
@@ -173,6 +174,12 @@ public class MainActivity extends Activity {
         root.addView(footer, new LinearLayout.LayoutParams(-1, dp(45)));
 
         addServer.setOnClickListener(v -> showAddServerDialog());
+
+        Button fetchServers = new Button(this);
+        fetchServers.setText("دریافت خودکار سرورها");
+        root.addView(fetchServers, new LinearLayout.LayoutParams(-1, dp(55)));
+        fetchServers.setOnClickListener(v -> fetchServersAutomatically(fetchServers));
+
 
         powerButton.setOnClickListener(v -> toggleVpn());
 
@@ -346,6 +353,73 @@ public class MainActivity extends Activity {
             .show();
     }
 
+
+
+    private void fetchServersAutomatically(Button button) {
+        button.setEnabled(false);
+        button.setText("در حال دریافت سرورها...");
+        status.setText("وضعیت: در حال دریافت فهرست سرورها...");
+
+        new Thread(() -> {
+            try {
+                ArrayList<String> fetched = ServerFeed.fetchRealityServers();
+
+                runOnUiThread(() -> {
+                    int added = 0;
+                    int firstNewIndex = -1;
+
+                    for (String link : fetched) {
+                        if (!serverUris.contains(link)) {
+                            if (firstNewIndex < 0) {
+                                firstNewIndex = serverUris.size();
+                            }
+                            serverUris.add(link);
+                            serverNames.add(getServerName(link));
+                            added++;
+                        }
+                    }
+
+                    if (added > 0) {
+                        SharedPreferences.Editor editor = prefs.edit();
+                        editor.putInt("count", serverUris.size());
+
+                        for (int i = 0; i < serverUris.size(); i++) {
+                            editor.putString("server_" + i, serverUris.get(i));
+                        }
+
+                        editor.putInt("selected", firstNewIndex);
+                        editor.apply();
+                    }
+
+                    refreshServerList();
+                    button.setEnabled(true);
+                    button.setText("دریافت خودکار سرورها");
+
+                    status.setText("تعداد سرورهای موجود: " + serverUris.size());
+
+                    Toast.makeText(
+                        this,
+                        added > 0
+                            ? added + " سرور جدید دریافت و ذخیره شد"
+                            : "سرور جدیدی پیدا نشد؛ سرورها قبلاً ذخیره شده‌اند",
+                        Toast.LENGTH_LONG
+                    ).show();
+                });
+
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    button.setEnabled(true);
+                    button.setText("دریافت خودکار سرورها");
+                    status.setText("دریافت سرورها ناموفق بود");
+                    Toast.makeText(
+                        this,
+                        "خطا: " + e.getMessage(),
+                        Toast.LENGTH_LONG
+                    ).show();
+                });
+            }
+        }).start();
+    }
 
     private void updatePowerButton() {
         if (vpnConnected) {
