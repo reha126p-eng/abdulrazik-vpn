@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     private TextView powerButton;
     private boolean vpnConnected = false;
     private boolean vpnConnecting = false;
+    private boolean checkingServers = false;
 
     private final BroadcastReceiver vpnStatusReceiver = new BroadcastReceiver() {
         @Override
@@ -81,115 +82,138 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         prefs = getSharedPreferences("abdulrazik_servers", MODE_PRIVATE);
         loadServers();
+        showHomeScreen();
+    }
 
+    private void showHomeScreen() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(dp(25), dp(20), dp(25), dp(20));
-        root.setBackgroundColor(Color.rgb(242, 247, 255));
+        root.setPadding(dp(24), dp(15), dp(24), dp(20));
+        root.setBackgroundColor(Color.rgb(248, 251, 249));
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.addView(root);
+        LinearLayout toolbar = new LinearLayout(this);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setOrientation(LinearLayout.HORIZONTAL);
 
-        TextView menu = text("☰", 30, Color.rgb(35, 75, 130));
-        menu.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
-        root.addView(menu, new LinearLayout.LayoutParams(-1, dp(55)));
+        TextView menu = text("☰", 28, Color.rgb(35, 85, 65));
+        menu.setGravity(Gravity.CENTER);
+        toolbar.addView(menu, new LinearLayout.LayoutParams(dp(55), dp(55)));
+        menu.setOnClickListener(v -> showSettings());
 
-        TextView title = text("ABDULRAZIK VPN", 28, Color.rgb(20, 55, 105));
-        title.setTypeface(null, Typeface.BOLD);
-        LinearLayout.LayoutParams titleParams =
-            new LinearLayout.LayoutParams(-1, dp(100));
-        titleParams.topMargin = dp(15);
-        root.addView(title, titleParams);
+        TextView brand = text("ABDULRAZIK VPN", 20, Color.rgb(30, 85, 60));
+        brand.setTypeface(null, Typeface.BOLD);
+        toolbar.addView(brand, new LinearLayout.LayoutParams(0, dp(55), 1));
 
-        TextView traffic = text("اتصال سریع و امن", 18, Color.rgb(90, 115, 150));
-        LinearLayout.LayoutParams trafficParams =
-            new LinearLayout.LayoutParams(-1, dp(90));
-        trafficParams.topMargin = dp(20);
-        root.addView(traffic, trafficParams);
+        root.addView(toolbar);
+
+        TextView subtitle = text("اتصال سریع و امن", 16, Color.rgb(115, 140, 125));
+        root.addView(subtitle, new LinearLayout.LayoutParams(-1, dp(65)));
+
+        View spaceTop = new View(this);
+        root.addView(spaceTop, new LinearLayout.LayoutParams(1, 0, 1));
 
         powerButton = text("⏻\nاتصال", 27, Color.WHITE);
         powerButton.setTypeface(null, Typeface.BOLD);
         powerButton.setBackground(gradient(
-            Color.rgb(30, 125, 245),
-            Color.rgb(20, 75, 190),
+            Color.rgb(65, 190, 125),
+            Color.rgb(35, 150, 95),
             200
         ));
         LinearLayout.LayoutParams powerParams =
             new LinearLayout.LayoutParams(dp(190), dp(190));
         powerParams.gravity = Gravity.CENTER;
-        powerParams.topMargin = dp(15);
-        powerParams.bottomMargin = dp(30);
         root.addView(powerButton, powerParams);
-
-        TextView serverLabel = text("انتخاب موقعیت سرور", 16, Color.rgb(35, 65, 105));
-        serverLabel.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        root.addView(serverLabel, new LinearLayout.LayoutParams(-1, dp(35)));
-
-        countries = new Spinner(this);
-        countries.setBackground(gradient(
-            Color.rgb(30, 125, 245),
-            Color.rgb(20, 75, 190),
-            35
-        ));
-        root.addView(countries, new LinearLayout.LayoutParams(-1, dp(60)));
-        refreshServerList();
-
-        Button addServer = new Button(this);
-        addServer.setText("+ افزودن سرور VLESS");
-        addServer.setTextColor(Color.rgb(35, 75, 130));
-        addServer.setBackground(gradient(
-            Color.rgb(220, 235, 255),
-            Color.rgb(195, 220, 250),
-            25
-        ));
-        LinearLayout.LayoutParams addParams =
-            new LinearLayout.LayoutParams(-1, dp(55));
-        addParams.topMargin = dp(15);
-        root.addView(addServer, addParams);
-
-        status = text("وضعیت: قطع است", 16, Color.rgb(35, 75, 130));
-        LinearLayout.LayoutParams statusParams =
-            new LinearLayout.LayoutParams(-1, dp(55));
-        statusParams.topMargin = dp(20);
-        root.addView(status, statusParams);
-
-        TextView ip = text("آی‌پی: نامشخص\nموقعیت: نامشخص", 17, Color.rgb(65, 90, 125));
-        root.addView(ip, new LinearLayout.LayoutParams(-1, dp(75)));
-
-        Button diagnosticButton = new Button(this);
-        diagnosticButton.setText("گزارش عیب‌یابی");
-        root.addView(diagnosticButton, new LinearLayout.LayoutParams(-1, dp(50)));
-        diagnosticButton.setOnClickListener(v -> showDiagnostics());
-
-        TextView footer = text(
-            "ABDULRAZIK VPN  •  اتصال امن",
-            12, Color.rgb(110, 130, 160)
-        );
-        root.addView(footer, new LinearLayout.LayoutParams(-1, dp(45)));
-
-        addServer.setOnClickListener(v -> showAddServerDialog());
-
-        Button fetchServers = new Button(this);
-        fetchServers.setText("دریافت خودکار سرورها");
-        root.addView(fetchServers, new LinearLayout.LayoutParams(-1, dp(55)));
-        fetchServers.setOnClickListener(v -> fetchServersAutomatically(fetchServers));
-
-
         powerButton.setOnClickListener(v -> toggleVpn());
 
-        menu.setOnClickListener(v ->
-            Toast.makeText(this, "ABDULRAZIK VPN", Toast.LENGTH_SHORT).show()
-        );
+        status = text("متصل نیست", 18, Color.rgb(75, 105, 85));
+        LinearLayout.LayoutParams statusParams =
+            new LinearLayout.LayoutParams(-1, dp(75));
+        statusParams.topMargin = dp(15);
+        root.addView(status, statusParams);
 
-        setContentView(scroll);
+        TextView hint = text("برای اتصال، دکمه را لمس کنید", 14, Color.rgb(135, 155, 140));
+        root.addView(hint, new LinearLayout.LayoutParams(-1, dp(45)));
+
+        View spaceBottom = new View(this);
+        root.addView(spaceBottom, new LinearLayout.LayoutParams(1, 0, 1));
+
+        TextView footer = text("ABDULRAZIK VPN", 12, Color.rgb(150, 170, 155));
+        root.addView(footer, new LinearLayout.LayoutParams(-1, dp(35)));
+
+        setContentView(root);
+        updatePowerButton();
     }
 
+    private void showSettings() {
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        page.setPadding(dp(22), dp(18), dp(22), dp(20));
+        page.setBackgroundColor(Color.rgb(248, 251, 249));
+
+        TextView back = text("‹     تنظیمات", 22, Color.rgb(35, 85, 65));
+        back.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        back.setTypeface(null, Typeface.BOLD);
+        page.addView(back, new LinearLayout.LayoutParams(-1, dp(65)));
+        back.setOnClickListener(v -> showHomeScreen());
+
+        TextView heading = text("تنظیمات برنامه", 21, Color.rgb(35, 85, 65));
+        heading.setTypeface(null, Typeface.BOLD);
+        page.addView(heading, new LinearLayout.LayoutParams(-1, dp(75)));
+
+        addSettingsItem(page, "گزارش عیب‌یابی", "مشاهده وضعیت و خطاهای اتصال",
+            this::showDiagnostics);
+
+        addSettingsItem(page, "تنظیمات عمومی", "تنظیمات برنامه",
+            () -> new AlertDialog.Builder(this)
+                .setTitle("تنظیمات عمومی")
+                .setMessage("تنظیمات بیشتر در نسخه‌های بعدی اضافه می‌شود.")
+                .setPositiveButton("بستن", null).show());
+
+        addSettingsItem(page, "پشتیبانی", "ارتباط با پشتیبانی",
+            () -> new AlertDialog.Builder(this)
+                .setTitle("پشتیبانی")
+                .setMessage("ABDULRAZIK VPN")
+                .setPositiveButton("بستن", null).show());
+
+        addSettingsItem(page, "درباره برنامه", "اطلاعات ABDULRAZIK VPN",
+            () -> new AlertDialog.Builder(this)
+                .setTitle("درباره برنامه")
+                .setMessage("ABDULRAZIK VPN\nنسخه آزمایشی")
+                .setPositiveButton("بستن", null).show());
+
+        setContentView(page);
+    }
+
+    private void addSettingsItem(LinearLayout page, String title,
+                                 String description, Runnable action) {
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(dp(16), dp(8), dp(16), dp(8));
+        item.setBackground(gradient(
+            Color.WHITE, Color.rgb(239, 247, 241), 18
+        ));
+
+        TextView name = text(title, 17, Color.rgb(35, 85, 65));
+        name.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        name.setTypeface(null, Typeface.BOLD);
+        item.addView(name, new LinearLayout.LayoutParams(-1, dp(32)));
+
+        TextView detail = text(description, 13, Color.rgb(120, 145, 128));
+        detail.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        item.addView(detail, new LinearLayout.LayoutParams(-1, dp(28)));
+
+        LinearLayout.LayoutParams params =
+            new LinearLayout.LayoutParams(-1, dp(82));
+        params.bottomMargin = dp(12);
+        page.addView(item, params);
+        item.setOnClickListener(v -> action.run());
+    }
 
     private void showDiagnostics() {
         File file = new File(getExternalFilesDir(null), "vpn-diagnostic.txt");
@@ -423,25 +447,34 @@ public class MainActivity extends Activity {
 
     private void updatePowerButton() {
         if (vpnConnected) {
-            powerButton.setText("⏻\\nقطع اتصال");
+            powerButton.setText("⏻\nقطع اتصال");
             powerButton.setBackground(gradient(
                 Color.rgb(220, 65, 75),
                 Color.rgb(165, 35, 55),
                 200
             ));
+        } else if (checkingServers) {
+            powerButton.setText("⏳\nبررسی پینگ");
         } else if (vpnConnecting) {
-            powerButton.setText("⏳\\nدر حال اتصال");
+            powerButton.setText("⏳\nدر حال اتصال");
         } else {
-            powerButton.setText("⏻\\nاتصال");
+            powerButton.setText("⏻\nاتصال");
             powerButton.setBackground(gradient(
-                Color.rgb(30, 125, 245),
-                Color.rgb(20, 75, 190),
+                Color.rgb(65, 190, 125),
+                Color.rgb(35, 150, 95),
                 200
             ));
         }
     }
 
     private void toggleVpn() {
+        if (checkingServers) {
+            checkingServers = false;
+            status.setText("بررسی سرورها لغو شد");
+            updatePowerButton();
+            return;
+        }
+
         if (vpnConnected || vpnConnecting) {
             Intent stopIntent = new Intent(this, com.abdulrazik.vpn.VpnService.class);
             stopIntent.setAction(com.abdulrazik.vpn.VpnService.ACTION_STOP);
@@ -456,12 +489,86 @@ public class MainActivity extends Activity {
     }
 
     private void requestVpnPermission() {
-        if (serverUris.isEmpty()) {
-            status.setText("ابتدا یک سرور VLESS اضافه کنید");
-            Toast.makeText(this, "قبل از اتصال، یک سرور اضافه کنید", Toast.LENGTH_SHORT).show();
+        if (checkingServers || vpnConnecting || vpnConnected) {
             return;
         }
 
+        status.setText("در حال دریافت و بررسی پینگ سرورها...");
+        fetchServersForConnection();
+    }
+
+    private void fetchServersForConnection() {
+        checkingServers = true;
+        updatePowerButton();
+
+        new Thread(() -> {
+            try {
+                ArrayList<String> fetched = ServerFeed.fetchRealityServers();
+
+                runOnUiThread(() -> {
+                    if (!checkingServers) {
+                        return;
+                    }
+
+                    if (fetched == null || fetched.isEmpty()) {
+                        checkingServers = false;
+                        status.setText("سروری دریافت نشد");
+                        updatePowerButton();
+                        Toast.makeText(this,
+                            "دریافت سرورها ناموفق بود", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+
+                    serverUris.clear();
+                    serverNames.clear();
+
+                    for (String link : fetched) {
+                        if (link != null && link.startsWith("vless://")
+                                && !serverUris.contains(link)) {
+                            serverUris.add(link);
+                            serverNames.add(getServerName(link));
+                        }
+                    }
+
+                    if (serverUris.isEmpty()) {
+                        checkingServers = false;
+                        status.setText("سرور معتبری پیدا نشد");
+                        updatePowerButton();
+                        return;
+                    }
+
+                    SharedPreferences.Editor editor = prefs.edit();
+                    editor.putInt("count", serverUris.size());
+                    for (int i = 0; i < serverUris.size(); i++) {
+                        editor.putString("server_" + i, serverUris.get(i));
+                    }
+                    editor.putInt("selected", 0);
+                    editor.apply();
+
+                    checkingServers = false;
+                    vpnConnecting = true;
+                    status.setText("سرورها بررسی شدند؛ در حال آماده‌سازی اتصال...");
+                    updatePowerButton();
+                    askVpnPermission();
+                });
+
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (!checkingServers) {
+                        return;
+                    }
+
+                    checkingServers = false;
+                    status.setText("دریافت سرورها ناموفق بود");
+                    updatePowerButton();
+                    Toast.makeText(this,
+                        "خطا: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        }).start();
+    }
+
+    private void askVpnPermission() {
         Intent permissionIntent = android.net.VpnService.prepare(this);
 
         if (permissionIntent != null) {
@@ -472,10 +579,16 @@ public class MainActivity extends Activity {
     }
 
     private void startVpnService() {
-        int selected = countries.getSelectedItemPosition();
+        int selected = prefs.getInt("selected", 0);
 
         if (selected < 0 || selected >= serverUris.size()) {
-            status.setText("لطفاً یک سرور معتبر انتخاب کنید");
+            selected = 0;
+        }
+
+        if (serverUris.isEmpty()) {
+            vpnConnecting = false;
+            status.setText("سروری برای اتصال موجود نیست");
+            updatePowerButton();
             return;
         }
 
@@ -492,10 +605,14 @@ public class MainActivity extends Activity {
                 startService(serviceIntent);
             }
 
-            status.setText("وضعیت: در حال اتصال...");
-            powerButton.setText("⏻\\nدر حال اتصال");
+            status.setText("در حال اتصال...");
+            vpnConnecting = true;
+            updatePowerButton();
+
         } catch (Exception e) {
+            vpnConnecting = false;
             status.setText("اجرای سرویس VPN ممکن نشد");
+            updatePowerButton();
             Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
@@ -527,12 +644,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-
         if (requestCode == VPN_REQUEST_CODE) {
             if (resultCode == RESULT_OK) {
                 startVpnService();
             } else {
+                vpnConnecting = false;
                 status.setText("اجازه اتصال VPN داده نشد");
+                updatePowerButton();
             }
         }
     }
