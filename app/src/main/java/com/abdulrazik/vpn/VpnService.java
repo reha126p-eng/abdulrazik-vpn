@@ -167,6 +167,8 @@ public class VpnService extends android.net.VpnService {
             if (controller != null) {
                 new Thread(() -> {
                     try {
+                        diagnostic("Waiting 5 seconds before Xray connectivity test");
+                        Thread.sleep(5000);
                         diagnostic("Xray connectivity test started");
                         long delay = controller.measureDelay(
                                 "https://www.gstatic.com/generate_204"
