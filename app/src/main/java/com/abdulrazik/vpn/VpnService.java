@@ -139,6 +139,7 @@ public class VpnService extends android.net.VpnService {
                     @Override
                     public long onEmitStatus(long level, String message) {
                         Log.i(TAG, message);
+                        diagnostic("Xray status [" + level + "]: " + message);
                         return 0;
                     }
                 };
