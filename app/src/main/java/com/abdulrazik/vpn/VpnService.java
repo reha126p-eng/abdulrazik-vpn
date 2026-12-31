@@ -163,6 +163,22 @@ public class VpnService extends android.net.VpnService {
             Log.i(TAG, "ABDULRAZIK VPN connected");
             sendStatus(true, "وضعیت: متصل است");
 
+            CoreController controller = coreController;
+            if (controller != null) {
+                new Thread(() -> {
+                    try {
+                        diagnostic("Xray connectivity test started");
+                        long delay = controller.measureDelay(
+                                "https://www.gstatic.com/generate_204"
+                        );
+                        diagnostic("Xray connectivity test result: " + delay + " ms");
+                    } catch (Exception e) {
+                        diagnostic("Xray connectivity test failed: "
+                                + e.getClass().getSimpleName() + ": " + e.getMessage());
+                    }
+                }, "ABDULRAZIK-Xray-Test").start();
+            }
+
         } catch (Exception e) {
             Log.e(TAG, "VPN startup failed", e);
             diagnostic("VPN startup failed: " + e.getClass().getSimpleName() + ": " + e.getMessage());
