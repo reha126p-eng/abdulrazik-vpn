@@ -162,6 +162,19 @@ public class VpnService extends android.net.VpnService {
             String config =
                     XrayEngine.buildConfig(serverUri, physicalInterface);
 
+            diagnostic("Standalone outbound test started");
+            try {
+                long outboundDelay = Libv2ray.measureOutboundDelay(
+                        config,
+                        "https://www.gstatic.com/generate_204"
+                );
+                diagnostic("Standalone outbound test result: "
+                        + outboundDelay + " ms");
+            } catch (Throwable e) {
+                diagnostic("Standalone outbound test failed: "
+                        + e.getClass().getSimpleName() + ": " + e.getMessage());
+            }
+
             if (stopRequested) return;
 
             Builder builder = new Builder();
