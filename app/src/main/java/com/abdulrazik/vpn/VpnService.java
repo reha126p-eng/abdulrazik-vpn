@@ -4,6 +4,10 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Intent;
+import android.content.ContentValues;
+import android.net.Uri;
+import android.provider.MediaStore;
+import java.io.OutputStream;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.system.OsConstants;
@@ -35,21 +39,75 @@ public class VpnService extends android.net.VpnService {
     private volatile boolean stopRequested = false;
     private synchronized void diagnostic(String message) {
         try {
-            File dir = getExternalFilesDir(null);
-            if (dir == null) return;
-            File file = new File(dir, "vpn-diagnostic.txt");
-            try (BufferedWriter writer = new BufferedWriter(new FileWriter(file, true))) {
-                String time = new SimpleDateFormat(
-                    "yyyy-MM-dd HH:mm:ss", Locale.US
-                ).format(new Date());
-                writer.write(time + " | " + message);
-                writer.newLine();
+            String time = new SimpleDateFormat(
+                "yyyy-MM-dd HH:mm:ss", Locale.US
+            ).format(new Date());
+
+            String line = time + " | " + message + "\n";
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                Uri collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+                Uri fileUri = null;
+
+                String name = "vpn-diagnostic.txt";
+                String relativePath =
+                    android.os.Environment.DIRECTORY_DOWNLOADS + "/";
+
+                try (android.database.Cursor cursor =
+                        getContentResolver().query(
+                            collection,
+                            new String[] {
+                                MediaStore.MediaColumns._ID
+                            },
+                            MediaStore.MediaColumns.DISPLAY_NAME + "=? AND "
+                                + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
+                            new String[] { name, relativePath },
+                            null
+                        )) {
+                    if (cursor != null && cursor.moveToFirst()) {
+                        long id = cursor.getLong(0);
+                        fileUri = Uri.withAppendedPath(
+                            collection, String.valueOf(id)
+                        );
+                    }
+                }
+
+                if (fileUri == null) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    values.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                    values.put(
+                        MediaStore.MediaColumns.RELATIVE_PATH,
+                        relativePath
+                    );
+                    fileUri = getContentResolver().insert(collection, values);
+                }
+
+                if (fileUri == null) {
+                    throw new Exception("Could not create diagnostic file");
+                }
+
+                try (OutputStream out =
+                        getContentResolver().openOutputStream(fileUri, "wa")) {
+                    if (out == null) {
+                        throw new Exception("Could not open diagnostic file");
+                    }
+                    out.write(line.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+            } else {
+                File dir = getExternalFilesDir(null);
+                if (dir == null) return;
+
+                File file = new File(dir, "vpn-diagnostic.txt");
+                try (BufferedWriter writer =
+                        new BufferedWriter(new FileWriter(file, true))) {
+                    writer.write(line);
+                }
             }
         } catch (Exception e) {
             Log.e(TAG, "Diagnostic write failed", e);
         }
     }
-
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
