@@ -230,27 +230,53 @@ public class VpnService extends android.net.VpnService {
                 return;
             }
 
-            diagnostic("VPN service reports connected");
-            Log.i(TAG, "ABDULRAZIK VPN connected");
-            sendStatus(true, "وضعیت: متصل است");
-
             CoreController controller = coreController;
-            if (controller != null) {
-                new Thread(() -> {
-                    try {
-                        diagnostic("Waiting 5 seconds before Xray connectivity test");
-                        Thread.sleep(5000);
-                        diagnostic("Xray connectivity test started");
-                        long delay = controller.measureDelay(
-                                "https://www.gstatic.com/generate_204"
-                        );
-                        diagnostic("Xray connectivity test result: " + delay + " ms");
-                    } catch (Exception e) {
-                        diagnostic("Xray connectivity test failed: "
-                                + e.getClass().getSimpleName() + ": " + e.getMessage());
-                    }
-                }, "ABDULRAZIK-Xray-Test").start();
+            if (controller == null) {
+                throw new Exception("Xray controller is unavailable");
             }
+
+            diagnostic("Waiting 5 seconds before connectivity verification");
+
+            new Thread(() -> {
+                try {
+                    Thread.sleep(5000);
+
+                    if (stopRequested || controller != coreController) {
+                        return;
+                    }
+
+                    diagnostic("Internet connectivity verification started");
+
+                    long delay = controller.measureDelay(
+                            "https://www.gstatic.com/generate_204"
+                    );
+
+                    if (delay < 0) {
+                        throw new Exception("Connectivity test returned invalid delay");
+                    }
+
+                    if (stopRequested || controller != coreController) {
+                        return;
+                    }
+
+                    diagnostic("Internet connectivity verified: " + delay + " ms");
+                    Log.i(TAG, "ABDULRAZIK VPN internet verified");
+                    sendStatus(true, "وضعیت: متصل است");
+
+                } catch (Exception e) {
+                    diagnostic("Internet verification failed: "
+                            + e.getClass().getSimpleName() + ": " + e.getMessage());
+
+                    if (stopRequested || controller != coreController) {
+                        return;
+                    }
+
+                    stopVpn();
+                    sendStatus(false, "اتصال ناموفق بود؛ اینترنت برقرار نشد");
+                    stopForeground(true);
+                    stopSelf();
+                }
+            }, "ABDULRAZIK-Connectivity-Verify").start();
 
         } catch (Exception e) {
             Log.e(TAG, "VPN startup failed", e);
